@@ -1,0 +1,4 @@
+malware.test
+phishing.example
+steal-passwords.test
+bad-login.example

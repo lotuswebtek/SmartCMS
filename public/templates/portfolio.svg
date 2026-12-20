@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="540" viewBox="0 0 960 540" role="img" aria-label="Portfolio template thumbnail">
+  <rect width="960" height="540" fill="#f5f3ff"/>
+  <rect x="0" y="0" width="960" height="72" fill="#4c1d95"/>
+  <rect x="48" y="120" width="400" height="36" rx="6" fill="#1e1b4b"/>
+  <rect x="48" y="188" width="260" height="200" rx="16" fill="#ddd6fe"/>
+  <rect x="332" y="188" width="260" height="200" rx="16" fill="#ddd6fe"/>
+  <rect x="616" y="188" width="260" height="200" rx="16" fill="#ddd6fe"/>
+</svg>

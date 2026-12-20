@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="540" viewBox="0 0 960 540" role="img" aria-label="Business template thumbnail">
+  <rect width="960" height="540" fill="#fffbeb"/>
+  <rect x="0" y="0" width="960" height="72" fill="#9a3412"/>
+  <rect x="48" y="120" width="380" height="36" rx="6" fill="#1c1917"/>
+  <rect x="48" y="176" width="500" height="16" rx="4" fill="#44403c"/>
+  <rect x="48" y="240" width="260" height="160" rx="16" fill="#ffedd5"/>
+  <rect x="332" y="240" width="260" height="160" rx="16" fill="#ffedd5"/>
+  <rect x="616" y="240" width="260" height="160" rx="16" fill="#ffedd5"/>
+</svg>

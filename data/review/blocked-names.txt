@@ -1,0 +1,6 @@
+paypal
+apple-support
+microsoft-login
+bankofamerica
+secure-login
+account-verify

@@ -1,0 +1,511 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum UserStatus {
+  ACTIVE
+  SUSPENDED
+  DEACTIVATED
+  PENDING_DELETION
+}
+
+enum PlatformRoleName {
+  ADMIN
+}
+
+enum SiteStatus {
+  DRAFT
+  PENDING_REVIEW
+  PUBLISHED
+  REJECTED
+  SUSPENDED
+  ARCHIVED
+}
+
+enum SiteRole {
+  OWNER
+  EDITOR
+  DESIGNER
+  VIEWER
+}
+
+enum ContentStatus {
+  DRAFT
+  PUBLISHED
+}
+
+enum ReviewDecision {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+enum ReportStatus {
+  OPEN
+  DISMISSED
+  FIX_REQUESTED
+  SITE_SUSPENDED
+  ACCOUNT_SUSPENDED
+}
+
+enum InvitationStatus {
+  PENDING
+  ACCEPTED
+  REVOKED
+  EXPIRED
+}
+
+enum DomainType {
+  SUBDOMAIN
+  CUSTOM
+}
+
+enum DomainVerificationStatus {
+  PENDING
+  VERIFIED
+  FAILED
+}
+
+enum TemplateStatus {
+  DRAFT
+  PUBLISHED
+  ARCHIVED
+}
+
+model User {
+  id                    String     @id @default(cuid())
+  clerkUserId           String     @unique
+  email                 String
+  displayName           String
+  status                UserStatus @default(ACTIVE)
+  termsAcceptedAt       DateTime?
+  termsVersion          String?
+  acceptableUseVersion  String?
+  privacyVersion        String?
+  ageConfirmedAt        DateTime?
+  deletionRequestedAt   DateTime?
+  deletionScheduledFor  DateTime?
+  createdAt             DateTime   @default(now())
+  updatedAt             DateTime   @updatedAt
+
+  platformRoles    PlatformRole[]
+  ownedSites       Site[]         @relation("SiteOwner")
+  memberships      SiteMember[]
+  sentInvitations  Invitation[]   @relation("InvitationInviter")
+  uploadedMedia    Media[]        @relation("MediaUploader")
+  reviewedSites    SiteReview[]   @relation("ReviewReviewer")
+  decidedReports   AbuseReport[]  @relation("ReportDecider")
+  activityLogs     ActivityLog[]  @relation("ActivityActor")
+  usageLimit       UsageLimit?
+
+  @@index([email])
+  @@map("users")
+}
+
+model PlatformRole {
+  id        String           @id @default(cuid())
+  userId    String
+  role      PlatformRoleName @default(ADMIN)
+  createdAt DateTime         @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, role])
+  @@map("platform_roles")
+}
+
+model Site {
+  id                 String     @id @default(cuid())
+  ownerId            String
+  name               String
+  subdomain          String     @unique
+  status             SiteStatus @default(DRAFT)
+  templateId         String?
+  templateVersionId  String?
+  lastEditedAt       DateTime   @default(now())
+  firstPublishedAt   DateTime?
+  publishedAt        DateTime?
+  publishedSnapshot  Json?
+  deletedAt          DateTime?
+  deletionWarningCount Int      @default(0)
+  createdAt          DateTime   @default(now())
+  updatedAt          DateTime   @updatedAt
+
+  owner           User             @relation("SiteOwner", fields: [ownerId], references: [id])
+  template        Template?        @relation(fields: [templateId], references: [id])
+  templateVersion TemplateVersion? @relation(fields: [templateVersionId], references: [id])
+  members         SiteMember[]
+  invitations     Invitation[]
+  domains         Domain[]
+  pages           Page[]
+  pageVersions    PageVersion[]
+  posts           Post[]
+  postCategories  PostCategory[]
+  media           Media[]
+  menus           Menu[]
+  settings        SiteSettings?
+  editorProjects  EditorProject[]
+  reviews         SiteReview[]
+  abuseReports    AbuseReport[]
+  activityLogs    ActivityLog[]
+
+  @@index([ownerId])
+  @@index([status])
+  @@map("sites")
+}
+
+model SiteMember {
+  id        String   @id @default(cuid())
+  siteId    String
+  userId    String
+  role      SiteRole
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  site Site @relation(fields: [siteId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([siteId, userId])
+  @@index([siteId])
+  @@index([userId])
+  @@map("site_members")
+}
+
+model Invitation {
+  id          String           @id @default(cuid())
+  siteId      String
+  email       String
+  role        SiteRole
+  tokenHash   String           @unique
+  status      InvitationStatus @default(PENDING)
+  expiresAt   DateTime
+  invitedById String
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+
+  site      Site @relation(fields: [siteId], references: [id], onDelete: Cascade)
+  invitedBy User @relation("InvitationInviter", fields: [invitedById], references: [id])
+
+  @@index([siteId])
+  @@index([email])
+  @@map("invitations")
+}
+
+model Domain {
+  id                  String                    @id @default(cuid())
+  siteId              String
+  hostname            String                    @unique
+  type                DomainType
+  verificationStatus  DomainVerificationStatus  @default(PENDING)
+  verifiedAt          DateTime?
+  createdAt           DateTime                  @default(now())
+  updatedAt           DateTime                  @updatedAt
+
+  site Site @relation(fields: [siteId], references: [id], onDelete: Cascade)
+
+  @@index([siteId])
+  @@map("domains")
+}
+
+model ReservedName {
+  id        String   @id @default(cuid())
+  name      String   @unique
+  reason    String
+  createdAt DateTime @default(now())
+
+  @@map("reserved_names")
+}
+
+model Template {
+  id                         String         @id @default(cuid())
+  slug                       String         @unique
+  name                       String
+  category                   String
+  description                String
+  previewImageUrl            String?
+  status                     TemplateStatus @default(DRAFT)
+  redistributionConfirmed    Boolean        @default(false)
+  createdAt                  DateTime       @default(now())
+  updatedAt                  DateTime       @updatedAt
+
+  versions TemplateVersion[]
+  sites    Site[]
+
+  @@map("templates")
+}
+
+model TemplateVersion {
+  id         String   @id @default(cuid())
+  templateId String
+  version    Int
+  definition Json
+  createdAt  DateTime @default(now())
+
+  template Template @relation(fields: [templateId], references: [id], onDelete: Cascade)
+  sites    Site[]
+
+  @@unique([templateId, version])
+  @@map("template_versions")
+}
+
+model Page {
+  id              String        @id @default(cuid())
+  siteId          String
+  title           String
+  slug            String
+  status          ContentStatus @default(DRAFT)
+  publishedAt     DateTime?
+  seoTitle        String?
+  metaDescription String?
+  content         Json?
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+
+  site           Site            @relation(fields: [siteId], references: [id], onDelete: Cascade)
+  versions       PageVersion[]
+  editorProject  EditorProject?
+
+  @@unique([siteId, slug])
+  @@index([siteId])
+  @@map("pages")
+}
+
+model PageVersion {
+  id         String   @id @default(cuid())
+  siteId     String
+  pageId     String?
+  postId     String?
+  version    Int
+  snapshot   Json
+  createdAt  DateTime @default(now())
+  createdById String?
+
+  site Site  @relation(fields: [siteId], references: [id], onDelete: Cascade)
+  page Page? @relation(fields: [pageId], references: [id], onDelete: Cascade)
+  post Post? @relation(fields: [postId], references: [id], onDelete: Cascade)
+
+  @@index([siteId])
+  @@index([pageId])
+  @@index([postId])
+  @@map("page_versions")
+}
+
+model Post {
+  id              String        @id @default(cuid())
+  siteId          String
+  title           String
+  slug            String
+  authorName      String
+  status          ContentStatus @default(DRAFT)
+  publishedAt     DateTime?
+  featuredImageId String?
+  seoTitle        String?
+  metaDescription String?
+  body            Json?
+  tags            String[]      @default([])
+  scheduledAt     DateTime?
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+
+  site          Site           @relation(fields: [siteId], references: [id], onDelete: Cascade)
+  featuredImage Media?         @relation("PostFeaturedImage", fields: [featuredImageId], references: [id])
+  categories    PostCategory[]
+  versions      PageVersion[]
+
+  @@unique([siteId, slug])
+  @@index([siteId])
+  @@map("posts")
+}
+
+model PostCategory {
+  id        String   @id @default(cuid())
+  siteId    String
+  name      String
+  slug      String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  site  Site   @relation(fields: [siteId], references: [id], onDelete: Cascade)
+  posts Post[]
+
+  @@unique([siteId, slug])
+  @@index([siteId])
+  @@map("post_categories")
+}
+
+model Media {
+  id           String    @id @default(cuid())
+  siteId       String
+  r2Key        String
+  originalName String?
+  mimeType     String
+  sizeBytes    Int
+  width        Int?
+  height       Int?
+  altText      String?
+  uploadedById String
+  deletedAt    DateTime?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  site          Site   @relation(fields: [siteId], references: [id], onDelete: Cascade)
+  uploadedBy    User   @relation("MediaUploader", fields: [uploadedById], references: [id])
+  featuredPosts Post[] @relation("PostFeaturedImage")
+
+  @@index([siteId])
+  @@map("media")
+}
+
+model Menu {
+  id        String   @id @default(cuid())
+  siteId    String
+  key       String
+  items     Json
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  site Site @relation(fields: [siteId], references: [id], onDelete: Cascade)
+
+  @@unique([siteId, key])
+  @@index([siteId])
+  @@map("menus")
+}
+
+model SiteSettings {
+  id              String   @id @default(cuid())
+  siteId          String   @unique
+  title           String?
+  description     String?
+  logoMediaId     String?
+  faviconMediaId  String?
+  brandColors     Json?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  site Site @relation(fields: [siteId], references: [id], onDelete: Cascade)
+
+  @@index([siteId])
+  @@map("site_settings")
+}
+
+model EditorProject {
+  id        String   @id @default(cuid())
+  siteId    String
+  pageId    String   @unique
+  project   Json
+  html      String?
+  css       String?
+  version   Int      @default(1)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  site Site @relation(fields: [siteId], references: [id], onDelete: Cascade)
+  page Page @relation(fields: [pageId], references: [id], onDelete: Cascade)
+
+  @@index([siteId])
+  @@map("editor_projects")
+}
+
+model UsageLimit {
+  id                       String   @id @default(cuid())
+  userId                   String?  @unique
+  websitesPerAccount       Int      @default(2)
+  pagesPerWebsite          Int      @default(30)
+  postsPerWebsite          Int      @default(100)
+  storageBytesPerAccount   Int      @default(104857600)
+  maxImageBytes            Int      @default(5242880)
+  collaboratorsPerWebsite  Int      @default(3)
+  revisionsPerPage         Int      @default(10)
+  createdAt                DateTime @default(now())
+  updatedAt                DateTime @updatedAt
+
+  user User? @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("usage_limits")
+}
+
+model SiteReview {
+  id               String         @id @default(cuid())
+  siteId           String
+  submittedAt      DateTime       @default(now())
+  automatedChecks  Json
+  decision         ReviewDecision @default(PENDING)
+  reason           String?
+  reviewerId       String?
+  decidedAt        DateTime?
+
+  site     Site  @relation(fields: [siteId], references: [id], onDelete: Cascade)
+  reviewer User? @relation("ReviewReviewer", fields: [reviewerId], references: [id])
+
+  @@index([siteId])
+  @@index([decision])
+  @@map("site_reviews")
+}
+
+model AbuseReport {
+  id             String       @id @default(cuid())
+  siteId         String
+  category       String
+  description    String
+  reporterEmail  String?
+  status         ReportStatus @default(OPEN)
+  decisionReason String?
+  decidedById    String?
+  decidedAt      DateTime?
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+
+  site      Site  @relation(fields: [siteId], references: [id], onDelete: Cascade)
+  decidedBy User? @relation("ReportDecider", fields: [decidedById], references: [id])
+
+  @@index([siteId])
+  @@index([status])
+  @@map("abuse_reports")
+}
+
+model BlocklistEntry {
+  id        String   @id @default(cuid())
+  kind      String
+  value     String
+  createdAt DateTime @default(now())
+
+  @@unique([kind, value])
+  @@index([kind])
+  @@map("blocklist_entries")
+}
+
+model BackupRun {
+  id        String   @id @default(cuid())
+  kind      String
+  status    String
+  objectKey String?
+  detail    String?
+  createdAt DateTime @default(now())
+
+  @@index([kind, createdAt])
+  @@map("backup_runs")
+}
+
+model ActivityLog {
+  id         String   @id @default(cuid())
+  actorId    String?
+  action     String
+  targetType String
+  targetId   String
+  siteId     String?
+  metadata   Json?
+  createdAt  DateTime @default(now())
+
+  actor User? @relation("ActivityActor", fields: [actorId], references: [id])
+  site  Site? @relation(fields: [siteId], references: [id], onDelete: SetNull)
+
+  @@index([siteId])
+  @@index([actorId])
+  @@index([createdAt])
+  @@map("activity_logs")
+}
